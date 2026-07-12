@@ -1,0 +1,850 @@
+[
+    {
+        "id": "f6f2187d.f17ca8",
+        "type": "tab",
+        "label": "Meteo && Gas Group",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "00a8c3c7597398a3",
+        "type": "tab",
+        "label": "Zhaga Nodes Automations",
+        "disabled": true,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "c99cde5552e87c7a",
+        "type": "tab",
+        "label": "Kamera",
+        "disabled": true,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "04397cb081cfde0f",
+        "type": "tab",
+        "label": "Form Control",
+        "disabled": true,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "16539a1a63e844c5",
+        "type": "mqtt-broker",
+        "name": "ALL TOPIC",
+        "broker": "mosquitto",
+        "port": 1883,
+        "clientid": "NodeRedDataFlowService",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "72f36d2e1d5ca5db",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-influxdb": "0.7.0",
+            "node-red-contrib-web-worldmap": "5.7.1"
+        }
+    },
+    {
+        "id": "eacf863bac02b164",
+        "type": "influxdb",
+        "hostname": "influxdb",
+        "port": 8086,
+        "protocol": "http",
+        "database": "sensor_data",
+        "name": "Node-Data-Base-Parse",
+        "usetls": false,
+        "tls": "",
+        "influxdbVersion": "1.x",
+        "url": "http://influxdb:8086",
+        "timeout": 10,
+        "rejectUnauthorized": false
+    },
+    {
+        "id": "c495957059f968c6",
+        "type": "mqtt in",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "meteo/up",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "16539a1a63e844c5",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 640,
+        "wires": [
+            [
+                "45b849ee2c229ae0"
+            ]
+        ]
+    },
+    {
+        "id": "45b849ee2c229ae0",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "receiveMsg",
+        "func": "try {\n    let input = msg.payload;\n    let base64Data = \" \";\n\n    // 1. Veri nerede? (Obje içindeyse bulalım)\n    if (typeof input === 'object' && input !== null) {\n        // Milesight genellikle 'data' veya 'payload' anahtarını kullanır\n        base64Data = input.data || input.payload || \" \";\n    } else if (typeof input === 'string') {\n        base64Data = input;\n    }\n\n    // 2. Eğer veri hala boşsa hata verme, akışı durdur\n    if (!base64Data || base64Data === \"\") {\n        return null; \n    }\n\n    // 3. Base64'ten JSON metnine çevir\n    let decodedString = Buffer.from(base64Data, 'base64').toString('utf8');\n\n    // 4. Metni objeye çevir ve payload'a ata\n    msg.payload = JSON.parse(decodedString);\n    \n    let keys = Object.keys(msg.payload);\n    if (keys.length > 0) {\n        msg.topic = keys[0]; \n    }\n\n    return msg;\n\n} catch (e) {\n    node.error(\"Hata: \" + e.message);\n    return null;\n}",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 470,
+        "y": 640,
+        "wires": [
+            [
+                "aa1c74a2b4030e87"
+            ]
+        ]
+    },
+    {
+        "id": "aa1c74a2b4030e87",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "metaData",
+        "func": "let data = msg.payload;\n\nif (typeof data !== 'object' || data === null) {\n    return null; \n}\n\n\nlet fields = {};\nlet tags = {\n    \n    device_id: data.device_type || \"unknown_node\",\n    site: \"smart_city_zone_1\"\n};\n\n\nif (data.device_type === \"meteo_station\") {\n    fields = {\n        temperature: Number(data.temperature),\n        humidity: Number(data.humidity),\n        lux_level: Number(data.lux_level),\n        latitude: Number(data.gnss_lat),\n        longitude: Number(data.gnss_lon)\n    };\n} \nelse if (data.device_type === \"zhaga_node\") {\n    fields = {\n        power_watt: Number(data.power_watt),\n        voltage: Number(data.voltage),\n        dimming_level: Number(data.dimming_level),\n        node_temp: Number(data.node_temp),\n        status: Number(data.status)\n    };\n} \nelse if (data.device_type === \"ai_camera\") {\n    fields = {\n        people_count: Number(data.people_count),\n        vehicle_count: Number(data.vehicle_count),\n        anomaly_detected: Number(data.anomaly_detected),\n        active_status: Number(data.active_status)\n    };\n} \nelse {\n    return null; \n}\n\n\nmsg.payload = [fields, tags];\nmsg.measurement = \"telemetry_data\";\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 820,
+        "y": 540,
+        "wires": [
+            [
+                "0179a062e6fd3201",
+                "4a0c963a074a5dee"
+            ]
+        ]
+    },
+    {
+        "id": "0179a062e6fd3201",
+        "type": "influxdb out",
+        "z": "f6f2187d.f17ca8",
+        "influxdb": "eacf863bac02b164",
+        "name": "sensor_data",
+        "measurement": "",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "sensor_data",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "autogen",
+        "org": "Kai",
+        "bucket": "Lightning_Mcqueen",
+        "x": 1070,
+        "y": 600,
+        "wires": []
+    },
+    {
+        "id": "4a0c963a074a5dee",
+        "type": "debug",
+        "z": "f6f2187d.f17ca8",
+        "name": "debug 2",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 680,
+        "y": 720,
+        "wires": []
+    },
+    {
+        "id": "f663d56279ab4217",
+        "type": "function",
+        "z": "00a8c3c7597398a3",
+        "name": "NodeEUISet",
+        "func": "const devEUIs = [\n    \"2CF7F1205260D20A\",\n    \"2CF7F1205260D1B5\",\n    \"2CF7F1205260D1CD\",\n    \"2CF7F1205260D32C\",\n    \"2CF7F1205260D0E5\",\n    \"2CF7F1205260DADC\",\n    \"2CF7F1205260D205\",\n    \"2CF7F1205260D1F1\",\n    \"2CF7F1205260D330\",\n    \"2CF7F1205260D1B0\",\n    \"2CF7F1205260D32F\",\n    \"2CF7F1205260D1F9\",\n    \"2CF7F1205260D832\",\n    \"2CF7F1205260D79E\",\n    \"2CF7F1205260D8FF\",\n    \"2CF7F1205260D107\",\n    \"2CF7F1205260D1DB\",\n    \"2CF7F1205260D06B\",\n    \"2CF7F1205260D3EC\",\n    \"2CF7F1205260D202\",\n    \"2CF7F1205260D181\",\n    \"2CF7F1205260D3EE\",\n    \"2CF7F1205260D807\"\n];\n\n\nlet messages = devEUIs.map(eui => {\n    let fullString = \"GW+AFFFFFFFFRRX054\";\n    return {\n        payload: { \n            devEUI: eui, \n            fPort: 85, \n            data: Buffer.from(fullString).toString('base64') \n        }\n    };\n});\n\n\n\nreturn [messages];",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 410,
+        "y": 320,
+        "wires": [
+            [
+                "f1ce62edbb003707"
+            ]
+        ]
+    },
+    {
+        "id": "bb690c8974a97881",
+        "type": "inject",
+        "z": "00a8c3c7597398a3",
+        "name": "object /10 min",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "600",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 160,
+        "y": 320,
+        "wires": [
+            [
+                "f663d56279ab4217"
+            ]
+        ]
+    },
+    {
+        "id": "01eb5b7f82df8e33",
+        "type": "mqtt out",
+        "z": "00a8c3c7597398a3",
+        "name": "",
+        "topic": "nodes/down",
+        "qos": "0",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "16539a1a63e844c5",
+        "x": 1190,
+        "y": 580,
+        "wires": []
+    },
+    {
+        "id": "8238e31de970779c",
+        "type": "mqtt in",
+        "z": "00a8c3c7597398a3",
+        "name": "",
+        "topic": "nodes/up",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "16539a1a63e844c5",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 80,
+        "y": 560,
+        "wires": [
+            [
+                "69d098593bab4ef9",
+                "610e1aca34a0d975"
+            ]
+        ]
+    },
+    {
+        "id": "97a53f7d426e3f4f",
+        "type": "comment",
+        "z": "00a8c3c7597398a3",
+        "name": "Send/Receive Data Automation",
+        "info": "Sending status request per 5 minutes \nthen\nreceiving status datas from zhaga nodes\nfrom all (23 zhaga nodes) nodes",
+        "x": 190,
+        "y": 280,
+        "wires": []
+    },
+    {
+        "id": "f1ce62edbb003707",
+        "type": "delay",
+        "z": "00a8c3c7597398a3",
+        "name": "",
+        "pauseType": "rate",
+        "timeout": "5",
+        "timeoutUnits": "seconds",
+        "rate": "1",
+        "nbRateUnits": "5",
+        "rateUnits": "second",
+        "randomFirst": "1",
+        "randomLast": "5",
+        "randomUnits": "seconds",
+        "drop": false,
+        "allowrate": false,
+        "outputs": 1,
+        "x": 670,
+        "y": 320,
+        "wires": [
+            [
+                "01eb5b7f82df8e33"
+            ]
+        ]
+    },
+    {
+        "id": "69d098593bab4ef9",
+        "type": "function",
+        "z": "00a8c3c7597398a3",
+        "name": "decodeStatus",
+        "func": "if(!msg.payload.data) return null;\n\nif (msg.payload && msg.payload.data) {\n    let kontrolText = Buffer.from(msg.payload.data, 'base64').toString('utf8');\n    if (kontrolText.includes('$GNRMC')) {\n        return null; // Veri GNSS paketi, bu nodun işi değil. Akışı durdur!\n    }\n}\n\nlet raw = Buffer.from(msg.payload.data, 'base64').toString('ascii');\n\nlet mainData = raw.substring(0, (raw.length-3)).replace(\"RF+,\", \"\").replace(\"RF+\", \"\");\n\nlet telemetry = {\n    deviceName: msg.payload.deviceName,\n    eui: msg.payload.devEUI,\n    rawData: raw\n};\n\nlet parts = mainData.split(\",\");\n\nparts.forEach(part => {\n    if (part.includes(\"LE\")) telemetry.brightness = parseInt(part.replace(\"LE\", \"\"));\n    if (part.includes(\"WA\")) telemetry.watt = parseInt(part.replace(\"WA\", \"\"));\n    if (part.includes(\"ED\")) telemetry.error_code = part.replace(\"ED\", \"\");\n    if (part.includes(\"TE\") || part.includes(\"LD\")){\n        let tempString = part.replace(\"TE\", \"\").replace(\"LD\", \"\");\n        let tempVal = parseFloat(tempString);\n        if (Number.isInteger(tempVal) && tempVal > 100) {\n            telemetry.temperature = tempVal / 10;\n        } else {\n            telemetry.temperature = tempVal;\n        }\n    };\n});\n\nmsg.payload = telemetry;\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 400,
+        "wires": [
+            [
+                "53c6ef1f985e0259",
+                "bdb8c01af6f3a915"
+            ]
+        ]
+    },
+    {
+        "id": "d1de4272482b1690",
+        "type": "comment",
+        "z": "00a8c3c7597398a3",
+        "name": "Delay Updated - A 28/02",
+        "info": "per 1 msg to 5 seconds",
+        "x": 630,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "53c6ef1f985e0259",
+        "type": "function",
+        "z": "00a8c3c7597398a3",
+        "name": "formatInfluxDB",
+        "func": "\nlet fields = {\n    watt: parseInt(msg.payload.watt),\n    insideTemp: parseFloat(msg.payload.temperature),\n    dimLevel: parseInt(msg.payload.brightness),\n    errorCode: parseInt(msg.payload.error_code),\n};\n\nlet tags = {\n    deviceName: msg.payload.deviceName,\n    devEUI: msg.payload.eui\n};\n\nmsg.payload = [fields, tags];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 700,
+        "y": 460,
+        "wires": [
+            [
+                "dc24917b97f12503"
+            ]
+        ]
+    },
+    {
+        "id": "bdb8c01af6f3a915",
+        "type": "function",
+        "z": "00a8c3c7597398a3",
+        "name": "totalPower",
+        "func": "let znode = msg.payload;\n\n\nlet znodeID = znode.devEUI;\n\nlet zPower = Number(znode.watt);\n\nznode[znodeID] = zPower;\n\nlet powerValue = 0\n\nfor(let znodeID in znode){\n    powerValue += znode[znodeID]\n}\n\nmsg.payload =powerValue\n\nlet fields = {\n    totalPower: parseInt(msg.payload)\n}\n\nmsg.topic = \"toplam_guc_dagilimi\"",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 450,
+        "y": 560,
+        "wires": [
+            [
+                "dc24917b97f12503"
+            ]
+        ]
+    },
+    {
+        "id": "2702156bf9f208c3",
+        "type": "inject",
+        "z": "00a8c3c7597398a3",
+        "name": "GNSS Location per/ 1hrs",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "3600",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 170,
+        "y": 800,
+        "wires": [
+            [
+                "d43cc67a7dd59128"
+            ]
+        ]
+    },
+    {
+        "id": "d43cc67a7dd59128",
+        "type": "function",
+        "z": "00a8c3c7597398a3",
+        "name": "Location Read",
+        "func": "const devEUIs = [\n    \"2CF7F1205260D20A\",\n    \"2CF7F1205260D1B5\",\n    \"2CF7F1205260D1CD\",\n    \"2CF7F1205260D32C\",\n    \"2CF7F1205260D0E5\",\n    \"2CF7F1205260DADC\",\n    \"2CF7F1205260D205\",\n    \"2CF7F1205260D1F1\",\n    \"2CF7F1205260D330\",\n    \"2CF7F1205260D1B0\",\n    \"2CF7F1205260D32F\",\n    \"2CF7F1205260D1F9\",\n    \"2CF7F1205260D832\",\n    \"2CF7F1205260D79E\",\n    \"2CF7F1205260D8FF\",\n    \"2CF7F1205260D107\",\n    \"2CF7F1205260D1DB\",\n    \"2CF7F1205260D06B\",\n    \"2CF7F1205260D3EC\",\n    \"2CF7F1205260D202\",\n    \"2CF7F1205260D181\",\n    \"2CF7F1205260D3EE\",\n    \"2CF7F1205260D807\"\n];\n\n\nlet messages = devEUIs.map(eui => {\n    let fullString = \"GW+AFFFFFFFFRLO039\";\n    return {\n        payload: { \n            devEUI: eui, \n            fPort: 85, \n            data: Buffer.from(fullString).toString('base64') \n        }\n    };\n});\n\n\n\nreturn [messages];",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 440,
+        "y": 800,
+        "wires": [
+            [
+                "1cb02bfc0cb4b79d"
+            ]
+        ]
+    },
+    {
+        "id": "1cb02bfc0cb4b79d",
+        "type": "delay",
+        "z": "00a8c3c7597398a3",
+        "name": "",
+        "pauseType": "rate",
+        "timeout": "5",
+        "timeoutUnits": "seconds",
+        "rate": "1",
+        "nbRateUnits": "5",
+        "rateUnits": "second",
+        "randomFirst": "1",
+        "randomLast": "5",
+        "randomUnits": "seconds",
+        "drop": false,
+        "allowrate": false,
+        "outputs": 1,
+        "x": 680,
+        "y": 800,
+        "wires": [
+            [
+                "01eb5b7f82df8e33"
+            ]
+        ]
+    },
+    {
+        "id": "610e1aca34a0d975",
+        "type": "function",
+        "z": "00a8c3c7597398a3",
+        "name": "Decode GNSS Location Data",
+        "func": "// 1. Verinin 'data' alanında olup olmadığını kontrol et\nif (!msg.payload || !msg.payload.data) {\n    return null; // Veri yoksa InfluxDB'ye gitmesin diye iptal et\n}\n\n// 2. Base64 formatındaki veriyi normal metne (UTF-8 String) çevir\nlet rawData = Buffer.from(msg.payload.data, 'base64').toString('utf8');\nlet device = msg.payload.deviceName || msg.payload.devEUI || \"Bilinmeyen Node\";\n// Artık rawData'nın içi NMEA metni ile dolu. GNRMC içeriyor mu diye bakıyoruz:\nif (!rawData.includes('$GNRMC')) {\n    return null; // Konum verisi değilse iptal et (Diğer nodların hata vermesini önler)\n}\n\n// 3. Veriyi temizle ve '|' işaretlerinden parçala\nlet nmeaStart = rawData.indexOf('RF+,LO$GNRMC');\nif (nmeaStart === -1) nmeaStart = rawData.indexOf('$GNRMC'); // Alternatif başlangıç\n\nlet cleanData = rawData.substring(nmeaStart);\nlet parts = cleanData.split('|');\n\n// 4. MATEMATİKSEL ÇEVİRİ (Derece.Dakika -> Ondalık Derece)\nfunction convertToDecimal(coord, dir) {\n    if (!coord) return 0.0;\n    let dotIdx = coord.indexOf('.');\n    if (dotIdx < 2) return 0.0;\n    \n    let degrees = parseFloat(coord.substring(0, dotIdx - 2));\n    let minutes = parseFloat(coord.substring(dotIdx - 2));\n    let decimal = degrees + (minutes / 60);\n    \n    if (dir === 'S' || dir === 'W') decimal *= -1;\n    return parseFloat(decimal.toFixed(6));\n}\n\nlet enlem = 0.0;\nlet boylam = 0.0;\nlet konumGecerli = false;\n\n// parts[2] 'A' ise geçerli, 'V' ise geçersiz konumdur\nif (parts.length > 6 && parts[2] === 'A') {\n    enlem = convertToDecimal(parts[3], parts[4]);\n    boylam = convertToDecimal(parts[5], parts[6]);\n    konumGecerli = true;\n}\n\n// 5. SONUÇ - Harita için ve InfluxDB'yi susturmak için formatla\nmsg.payload = {\n    latitude: enlem,\n    longitude: boylam,\n    valid: konumGecerli,\n    watt: 0.0 ,\n    deviceName: msg.payload.deviceName,\n    eui: msg.payload.devEUI, // Orijinal NaN hatasını engellemek için failsafe\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 720,
+        "wires": [
+            [
+                "0ba9d3c71fc0face",
+                "221a4d1da2c47208"
+            ]
+        ]
+    },
+    {
+        "id": "0ba9d3c71fc0face",
+        "type": "debug",
+        "z": "00a8c3c7597398a3",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 700,
+        "y": 720,
+        "wires": []
+    },
+    {
+        "id": "221a4d1da2c47208",
+        "type": "function",
+        "z": "00a8c3c7597398a3",
+        "name": "Data Parse",
+        "func": "\nlet fields = {\n    lat: parseFloat(msg.payload.latitude),\n    long: parseFloat(msg.payload.longitude),\n};\n\nlet tags = {\n    deviceName: msg.payload.deviceName,\n    devEUI: msg.payload.eui\n};\n\nmsg.payload = [fields, tags];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 600,
+        "y": 660,
+        "wires": [
+            [
+                "dc24917b97f12503"
+            ]
+        ]
+    },
+    {
+        "id": "030e51b0c97e9702",
+        "type": "inject",
+        "z": "00a8c3c7597398a3",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "5",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 110,
+        "y": 1040,
+        "wires": [
+            [
+                "415b702bbfba56b6"
+            ]
+        ]
+    },
+    {
+        "id": "2bd3f18cde3074c3",
+        "type": "function",
+        "z": "00a8c3c7597398a3",
+        "name": "function 2",
+        "func": "// 1. InfluxDB'den Gelen Canlı Veriler\nlet canliVeriler = msg.payload; \n\n// 2. Sistemdeki Tüm Cihazların Kayıt Defteri (23 Cihaz)\n// İsimlerin InfluxDB'deki (Node1, Node5 vb.) ile birebir aynı olmasına dikkat et\nconst tumCihazlar = [\n    \"Node1\", \"Node2\", \"Node3\", \"Node4\", \"Node5\", \n    \"Node6\", \"Node7\", \"Node8\", \"Node9\", \"Node10\",\n    \"Node11\", \"Node12\", \"Node13\", \"Node14\", \"Node15\",\n    \"Node16\", \"Node17\", \"Node18\", \"Node19\", \"Node20\",\n    \"Node21\", \"Node22\", \"Node23\"\n];\n\n// 3. Hiç veri göndermemiş GRİ cihazların haritada bekleyeceği \"Depo\" koordinatı\n// (Buraya GTU laboratuvarının veya istediğin bir toplanma alanının koordinatını yazabilirsin)\nconst depoLat = 40.806000; \nconst depoLon = 29.363000;\n\n// Haritaya gidecek sonuç sepeti\nlet haritaNoktalari = [];\n\n// 4. Influx'tan gelen verileri hızlı karşılaştırmak için sözlüğe çevir\nlet aktifCihazlar = {};\nfor (let i = 0; i < canliVeriler.length; i++) {\n    if (canliVeriler[i].deviceName) {\n        aktifCihazlar[canliVeriler[i].deviceName] = canliVeriler[i];\n    }\n}\n\n// 5. Kayıt Defterindeki 23 Cihazı Tek Tek Haritaya Diz\nfor (let i = 0; i < tumCihazlar.length; i++) {\n    let cihazAdi = tumCihazlar[i];\n    let canliVeri = aktifCihazlar[cihazAdi]; // Cihaz Influx'ta var mı diye bak\n    \n    let renk = \"gray\"; // Herkes önce GRİ (Bağlantı Yok) kabul edilir\n    let etiket = cihazAdi;\n    let lat = depoLat; \n    let lon = depoLon;\n\n    // EĞER cihaz InfluxDB'den veri göndermişse ve konumu belliyse:\n    if (canliVeri && canliVeri.lat && canliVeri.long) {\n        lat = parseFloat(canliVeri.lat);\n        lon = parseFloat(canliVeri.long);\n        \n        // Hata (ErrorCode) Kontrolü\n        if (canliVeri.errorCode === 0 || canliVeri.errorCode === \"0\" || canliVeri.errorCode === \"00\") {\n            renk = \"green\"; // Sağlıklı\n        } else {\n            renk = \"red\";   // Arızalı\n            etiket += \" (HATA: \" + canliVeri.errorCode + \")\";\n        }\n    } else {\n        // EĞER cihaz Influx'ta hiç yoksa, Depo'da Gri olarak kalır\n        etiket += \" (Çevrimdışı / Veri Yok)\";\n    }\n\n    // Noktayı son haliyle sepete ekle\n    haritaNoktalari.push({\n        name: etiket,\n        lat: lat,\n        lon: lon,\n        icon: \"circle\",\n        iconColor: renk\n    });\n}\n\n// Bütün sepeti Worldmap'e gönder\nmsg.payload = haritaNoktalari;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 610,
+        "y": 1040,
+        "wires": [
+            [
+                "727dfbf5ad172dac"
+            ]
+        ]
+    },
+    {
+        "id": "dc24917b97f12503",
+        "type": "influxdb out",
+        "z": "00a8c3c7597398a3",
+        "influxdb": "eacf863bac02b164",
+        "name": "",
+        "measurement": "gtu_zhaga_status",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "Ute_Smart_City_Systems",
+        "bucket": "General_Status_Zhaga",
+        "x": 870,
+        "y": 560,
+        "wires": []
+    },
+    {
+        "id": "415b702bbfba56b6",
+        "type": "influxdb in",
+        "z": "00a8c3c7597398a3",
+        "influxdb": "eacf863bac02b164",
+        "name": "",
+        "query": "from(bucket: \"General_Status_Zhaga\")\n  |> range(start: -7d) \n  |> filter(fn: (r) => r[\"_measurement\"] == \"gtu_zhaga_status\")\n  |> filter(fn: (r) => r[\"_field\"] == \"lat\" or r[\"_field\"] == \"long\" or r[\"_field\"] == \"errorCode\")\n  |> filter(fn: (r) => exists r[\"deviceName\"])\n  |> last() \n  |> drop(columns: [\"_time\", \"_start\", \"_stop\"]) \n  |> pivot(rowKey:[\"deviceName\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()",
+        "rawOutput": false,
+        "precision": "",
+        "retentionPolicy": "",
+        "org": "Ute_Smart_City_Systems",
+        "x": 380,
+        "y": 1040,
+        "wires": [
+            [
+                "2bd3f18cde3074c3",
+                "0ba9d3c71fc0face"
+            ]
+        ]
+    },
+    {
+        "id": "727dfbf5ad172dac",
+        "type": "worldmap",
+        "z": "00a8c3c7597398a3",
+        "name": "",
+        "lat": "",
+        "lon": "",
+        "zoom": "",
+        "layer": "OSMG",
+        "cluster": "",
+        "maxage": "",
+        "usermenu": "show",
+        "layers": "show",
+        "panit": "false",
+        "panlock": "false",
+        "zoomlock": "false",
+        "hiderightclick": "false",
+        "coords": "none",
+        "showgrid": "false",
+        "showruler": "false",
+        "allowFileDrop": "false",
+        "path": "/worldmap",
+        "overlist": "DR,CO,RA,DN",
+        "maplist": "OSMG,OSMC,EsriC,EsriS,UKOS",
+        "mapname": "",
+        "mapurl": "",
+        "mapopt": "",
+        "mapwms": false,
+        "x": 860,
+        "y": 1020,
+        "wires": []
+    },
+    {
+        "id": "9eace0ac1423eea1",
+        "type": "mqtt in",
+        "z": "c99cde5552e87c7a",
+        "name": "",
+        "topic": "go2rtc/#",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "16539a1a63e844c5",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 300,
+        "wires": [
+            [
+                "04224344fc08aac1"
+            ]
+        ]
+    },
+    {
+        "id": "04224344fc08aac1",
+        "type": "debug",
+        "z": "c99cde5552e87c7a",
+        "name": "debug 3",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 570,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "99fb0edbcb468f39",
+        "type": "http in",
+        "z": "04397cb081cfde0f",
+        "name": "GET",
+        "url": "/veri-talep",
+        "method": "get",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 170,
+        "y": 340,
+        "wires": [
+            [
+                "59b848097c642bf4"
+            ]
+        ]
+    },
+    {
+        "id": "59b848097c642bf4",
+        "type": "template",
+        "z": "04397cb081cfde0f",
+        "name": "Design",
+        "field": "payload",
+        "fieldType": "msg",
+        "format": "html",
+        "syntax": "mustache",
+        "template": "<!DOCTYPE html>\n<html lang=\"tr\">\n\n<head>\n    <meta charset=\"UTF-8\">\n    <title>Meteoroloji Veri Merkezi</title>\n    <style>\n        body {\n            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;\n            padding: 50px;\n            text-align: center;\n            background-color: #f0f2f5;\n        }\n\n        .form-box {\n            background: white;\n            padding: 40px;\n            border-radius: 12px;\n            display: inline-block;\n            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);\n            width: 100%;\n            max-width: 400px;\n        }\n\n        input {\n            margin: 10px 0;\n            padding: 12px;\n            width: calc(100% - 24px);\n            border: 1px solid #ccc;\n            border-radius: 6px;\n            font-size: 14px;\n            outline: none;\n            transition: border-color 0.3s;\n        }\n\n        input:focus {\n            border-color: #007bff;\n        }\n\n        button {\n            padding: 12px 20px;\n            width: 100%;\n            background-color: #007bff;\n            color: white;\n            border: none;\n            border-radius: 6px;\n            cursor: pointer;\n            font-size: 16px;\n            font-weight: bold;\n            margin-top: 15px;\n            transition: background-color 0.3s;\n        }\n\n        button:hover {\n            background-color: #0056b3;\n        }\n\n        .error-msg {\n            color: #dc3545;\n            font-size: 13px;\n            text-align: left;\n            margin-left: 5px;\n            display: none;\n            font-weight: bold;\n        }\n\n        /* Yükleme Animasyonu (Spinner) CSS'i */\n        #loader-section {\n            display: none;\n            margin-top: 20px;\n        }\n\n        .spinner {\n            border: 4px solid rgba(0, 0, 0, 0.1);\n            width: 40px;\n            height: 40px;\n            border-radius: 50%;\n            border-left-color: #007bff;\n            animation: spin 1s linear infinite;\n            margin: 0 auto 15px auto;\n        }\n\n        @keyframes spin {\n            0% {\n                transform: rotate(0deg);\n            }\n\n            100% {\n                transform: rotate(360deg);\n            }\n        }\n\n        .status-text {\n            color: #555;\n            font-size: 15px;\n            font-weight: 500;\n        }\n    </style>\n</head>\n\n<body>\n    <div class=\"form-box\">\n        <h2>Çevresel İzleme Veri Portalı</h2>\n        <p style=\"color: #666; font-size: 14px; margin-bottom: 25px;\">\n            Sistemde kayıtlı Meteorolojik ve Hava Kalitesi verilerini indirmek için bilgilerini giriniz.\n        </p>\n\n        <form id=\"downloadForm\">\n            <input type=\"text\" id=\"isim\" placeholder=\"İsim Soyisim\" required autocomplete=\"off\">\n            <input type=\"text\" id=\"mail\" placeholder=\"E-posta Adresi\" required autocomplete=\"off\">\n            <div id=\"emailError\" class=\"error-msg\">❌ Sadece .edu.tr uzantılı e-posta adresleri kabul edilmektedir.</div>            <button type=\"submit\" id=\"submitBtn\">Verileri Hazırla ve İndir</button>\n        </form>\n\n        <div id=\"loader-section\">\n            <div class=\"spinner\"></div>\n            <div class=\"status-text\" id=\"statusText\">Veritabanı taranıyor, excel\n                oluşturuluyor...<br><small>Bu işlem veri boyutuna göre birkaç dakika sürebilir.</small></div>\n        </div>\n    </div>\n\n    <script>\n        document.getElementById('downloadForm').addEventListener('submit', async function(e) {\n            e.preventDefault(); // Sayfanın yenilenmesini engeller (Asenkron işlem için şart)\n            \n            const isim = document.getElementById('isim').value;\n            const mail = document.getElementById('mail').value;\n            const emailError = document.getElementById('emailError');\n            \n            // E-posta Regex Doğrulaması (Kırmızı Hata Kontrolü)\n            const emailPattern = /^[^\\s@]+@[^\\s@]+\\.edu\\.tr$/i;\n            if (!emailPattern.test(mail)) {\n                emailError.style.display = 'block';\n                document.getElementById('mail').style.borderColor = '#dc3545';\n                return;\n            }\n            emailError.style.display = 'none';\n            document.getElementById('mail').style.borderColor = '#ccc';\n\n            // Formu gizle, yükleme ekranını (spinner) göster\n            document.getElementById('downloadForm').style.display = 'none';\n            document.getElementById('loader-section').style.display = 'block';\n\n            // Node-RED'e veriyi JSON olarak gönder\n            try {\n                const response = await fetch('/veri-indir', {\n                    method: 'POST',\n                    headers: { 'Content-Type': 'application/json' },\n                    body: JSON.stringify({ isim: isim, mail: mail })\n                });\n\n                if (response.ok) {\n                    // Node-RED'den gelen dosyayı yakala ve indir\n                    const blob = await response.blob();\n                    const url = window.URL.createObjectURL(blob);\n                    const a = document.createElement('a');\n                    a.href = url;\n                    a.download = \"meteoroloji_tum_veriler.csv\";\n                    document.body.appendChild(a);\n                    a.click();\n                    a.remove();\n                    window.URL.revokeObjectURL(url);\n\n                    // İşlem bitince ekrana başarılı mesajı bas ve formu sıfırla\n                    document.getElementById('statusText').innerHTML = \"<span style='color: #28a745; font-weight:bold;'>✔ İndirme Tamamlandı!</span>\";\n                    document.querySelector('.spinner').style.display = 'none';\n                    \n                    // 3 saniye sonra başa dön\n                    setTimeout(() => {\n                        document.getElementById('downloadForm').reset();\n                        document.getElementById('downloadForm').style.display = 'block';\n                        document.getElementById('loader-section').style.display = 'none';\n                        document.getElementById('statusText').innerHTML = \"Veritabanı taranıyor, excel oluşturuluyor...<br><small>Bu işlem veri boyutuna göre birkaç dakika sürebilir.</small>\";\n                        document.querySelector('.spinner').style.display = 'block';\n                    }, 3000);\n\n                } else {\n                    alert(\"Sunucu hatası: Veriler çekilemedi.\");\n                    location.reload(); // Hata olursa sayfayı yenile\n                }\n            } catch (error) {\n                alert(\"Bağlantı koptu veya sunucuya ulaşılamıyor.\");\n                location.reload();\n            }\n        });\n    </script>\n</body>\n\n</html>",
+        "output": "str",
+        "x": 350,
+        "y": 320,
+        "wires": [
+            [
+                "379f8cf67a68c5ad"
+            ]
+        ]
+    },
+    {
+        "id": "379f8cf67a68c5ad",
+        "type": "http response",
+        "z": "04397cb081cfde0f",
+        "name": "Response",
+        "statusCode": "",
+        "headers": {},
+        "x": 530,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "a40ce7a237fb0e5a",
+        "type": "http in",
+        "z": "04397cb081cfde0f",
+        "name": "",
+        "url": "/veri-indir",
+        "method": "post",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 200,
+        "y": 440,
+        "wires": [
+            [
+                "dae0c09231ed9e2a"
+            ]
+        ]
+    },
+    {
+        "id": "dae0c09231ed9e2a",
+        "type": "function",
+        "z": "04397cb081cfde0f",
+        "name": "indirSistemi",
+        "func": "let kullanici = msg.payload.isim;\nlet mail = msg.payload.mail;\nlet tarih = new Date().toLocaleString();\n\nnode.warn(kullanici + \" (\" + mail + \") tüm verileri indirdi. Tarih: \" + tarih);\n\n// Pivot eklenmiş mükemmel Flux Sorgusu\nmsg.query = `\n  from(bucket: \"Lightning_Mcqueen\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"gebze_sensor_verileri\")\n  |> pivot(rowKey:[\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> drop(columns: [\"_start\", \"_stop\", \"_measurement\"])\n`;\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 360,
+        "y": 500,
+        "wires": [
+            [
+                "1259af48912caa8d"
+            ]
+        ]
+    },
+    {
+        "id": "f1d23547b908565d",
+        "type": "change",
+        "z": "04397cb081cfde0f",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "headers",
+                "pt": "msg",
+                "to": "{   \"Content-Disposition\": \"attachment; filename=\\\"meteoroloji_veriler.csv\\\"\",   \"Content-Type\": \"text/csv; charset=utf-8\" }",
+                "tot": "json"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 830,
+        "y": 580,
+        "wires": [
+            [
+                "18ed3079cea2765d"
+            ]
+        ]
+    },
+    {
+        "id": "18ed3079cea2765d",
+        "type": "http response",
+        "z": "04397cb081cfde0f",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 930,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "ad20462b563fe00d",
+        "type": "csv",
+        "z": "04397cb081cfde0f",
+        "name": "",
+        "spec": "rfc",
+        "sep": ";",
+        "hdrin": true,
+        "hdrout": "all",
+        "multi": "one",
+        "ret": "\\r\\n",
+        "temp": "",
+        "skip": "0",
+        "strings": true,
+        "include_empty_strings": "",
+        "include_null_values": "",
+        "x": 560,
+        "y": 600,
+        "wires": [
+            [
+                "f2bbe48b339376a8"
+            ]
+        ]
+    },
+    {
+        "id": "f2bbe48b339376a8",
+        "type": "function",
+        "z": "04397cb081cfde0f",
+        "name": "function 1",
+        "func": "let hamCsv = msg.payload;\n\n// \\uFEFF (BOM) -> Excel'in ş, ı, ğ gibi Türkçe karakterleri bozmadan tanımasını sağlar.\n// sep=;\\n -> Excel'e dosyayı açtığı an \"Noktalı virgülleri gör ve sütunlara ayır\" emrini verir.\nmsg.payload = \"\\uFEFFsep=;\\n\" + hamCsv;\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 670,
+        "y": 660,
+        "wires": [
+            [
+                "f1d23547b908565d"
+            ]
+        ]
+    },
+    {
+        "id": "1259af48912caa8d",
+        "type": "influxdb in",
+        "z": "04397cb081cfde0f",
+        "influxdb": "eacf863bac02b164",
+        "name": "",
+        "query": "",
+        "rawOutput": false,
+        "precision": "",
+        "retentionPolicy": "",
+        "org": "Ute_Smart_City_Systems",
+        "x": 570,
+        "y": 480,
+        "wires": [
+            [
+                "ad20462b563fe00d"
+            ]
+        ]
+    }
+]

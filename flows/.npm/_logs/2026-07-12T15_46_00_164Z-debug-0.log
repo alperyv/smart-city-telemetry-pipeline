@@ -1,0 +1,31 @@
+0 verbose cli /usr/local/bin/node /usr/src/node-red/node_modules/npm/bin/npm-cli.js
+1 info using npm@11.18.0
+2 info using node@v24.18.0
+3 silly config load:file:/usr/src/node-red/node_modules/npm/npmrc
+4 silly config load:file:/data/.npmrc
+5 silly config load:file:/usr/src/node-red/.npmrc
+6 silly config load:file:/usr/local/etc/npmrc
+7 verbose title npm install node-red-contrib-web-worldmap@5.8.1
+8 verbose argv "install" "--no-audit" "--no-update-notifier" "--no-fund" "--save" "--save-prefix" "~" "--omit" "dev" "--engine-strict" "--" "node-red-contrib-web-worldmap@5.8.1"
+9 verbose logfile logs-max:10 dir:/data/.npm/_logs/2026-07-12T15_46_00_164Z-
+10 verbose logfile /data/.npm/_logs/2026-07-12T15_46_00_164Z-debug-0.log
+11 silly logfile done cleaning log files
+12 silly packumentCache heap:2255749120 maxSize:563937280 maxEntrySize:281968640
+13 verbose shrinkwrap failed to load node_modules/.package-lock.json out of date, updated: node_modules
+14 silly idealTree buildDeps
+15 silly fetch manifest node-red-contrib-web-worldmap@5.8.1
+16 silly packumentCache full:https://registry.npmjs.org/node-red-contrib-web-worldmap cache-miss
+17 http fetch GET 200 https://registry.npmjs.org/node-red-contrib-web-worldmap 868ms (cache miss)
+18 silly packumentCache full:https://registry.npmjs.org/node-red-contrib-web-worldmap set size:undefined disposed:false
+19 silly placeDep ROOT node-red-contrib-web-worldmap@5.8.1 OK for: node-red-project@0.0.1 want: 5.8.1
+20 silly reify moves {}
+21 http cache node-red-contrib-web-worldmap@https://registry.npmjs.org/node-red-contrib-web-worldmap/-/node-red-contrib-web-worldmap-5.8.1.tgz 0ms (cache hit)
+22 silly tarball no local data for node-red-contrib-web-worldmap@https://registry.npmjs.org/node-red-contrib-web-worldmap/-/node-red-contrib-web-worldmap-5.8.1.tgz. Extracting by manifest.
+23 http fetch GET 200 https://registry.npmjs.org/node-red-contrib-web-worldmap/-/node-red-contrib-web-worldmap-5.8.1.tgz 6810ms (cache miss)
+24 silly ADD node_modules/node-red-contrib-web-worldmap
+25 verbose cwd /data
+26 verbose os Linux 6.12.76-linuxkit
+27 verbose node v24.18.0
+28 verbose npm  v11.18.0
+29 verbose exit 0
+30 info ok
